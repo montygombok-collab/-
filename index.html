@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>توزيع  - شرائح زين بزنس مجانية</title>
+<title>توزيع هدايا - شرائح زين بزنس مجانية</title>
 <style>
   :root{--bg:#f4f6f8;--card:#fff;--tx:#1b1f23;--mut:#6b7280;--pri:#d6006e;--bd:#e5e7eb}
   @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2126;--tx:#f1f3f5;--mut:#9aa3ad;--bd:#333943}}
@@ -30,12 +30,12 @@
 <!-- نموذج التسجيل -->
 <div class="card" id="formCard">
   <h1>تسجيل لتوزيع هدايا – شرائح زين بزنس مجانية</h1>
-  <p style="color:var(--mut);font-size:13px;margin:-8px 0 10px">سجّل بياناتك للمشاركة واحتمال تكسب  شرائح زين بزنس المجانية ().</p>
+  <p style="color:var(--mut);font-size:13px;margin:-8px 0 10px">سجّل بياناتك للمشاركة في توزيع شرائح زين بزنس المجانية (هدية).</p>
   <label>الاسم الكامل</label>
   <input id="name" autocomplete="off">
   <label>الرقم الوطني</label>
   <input id="nid" inputmode="numeric" autocomplete="off">
-  <label>صورة / PDF للرقم الوطني (يمكن اختيار أكثر من ملف)</label>
+  <label>صورة / PDF للرقم الوطني (يمكن اختيار أكثر من ملف، حجم كل ملف أقل من 700KB)</label>
   <input id="files" type="file" accept="image/*,application/pdf" multiple>
   <button id="send">تسجيل للحصول على الهدية</button>
   <div id="msg"></div>
@@ -64,9 +64,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, setDoc, getDocs, collection, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getStorage, ref, uploadBytes, listAll, getBlob } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, getDocs, collection, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyAYyRdhB7qfXO2LhlRRFdJxCqrKiJ7AOj8",
@@ -76,10 +75,20 @@ const app = initializeApp({
   messagingSenderId: "70856110951",
   appId: "1:70856110951:web:72dba1a36bcc71a979b5c2"
 });
-const db = getFirestore(app), storage = getStorage(app), auth = getAuth(app);
+const db = getFirestore(app), auth = getAuth(app);
 
-// مستخدم المشرف: أنشئه في Firebase Authentication (Email/Password) وكلمة سره kaytook
-const ADMIN_EMAIL = "admin@salas111.com";
+// كلمة سر لوحة التحكم (دخول مباشر بدون بريد إلكتروني)
+const ADMIN_PASSWORD = "kaytook";
+const MAX_FILE_BYTES = 700 * 1024; // حد أقصى لحجم الملف الواحد قبل الترميز، عشان يبقى مستند Firestore أقل من 1MB
+
+function fileToBase64(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = () => rej(new Error("فشلت قراءة الملف"));
+    r.readAsDataURL(file);
+  });
+}
 
 const $ = id => document.getElementById(id);
 const show = id => { ["formCard","loginCard","adminCard"].forEach(c => $(c).classList.toggle("hide", c !== id)); };
@@ -95,7 +104,7 @@ $("send").onclick = async () => {
   if(!name || !nid) return say("اكتب الاسم والرقم الوطني","err");
   if(!/^\d{6,15}$/.test(nid)) return say("الرقم الوطني غير صحيح (أرقام فقط)","err");
   if(!files.length) return say("أرفق ملف واحد على الأقل","err");
-  if(files.some(f => f.size > 10*1024*1024)) return say("حجم الملف الواحد لا يتجاوز 10MB","err");
+  if(files.some(f => f.size > MAX_FILE_BYTES)) return say("حجم كل ملف يجب أن يكون أقل من 700KB","err");
 
   $("send").disabled = true; say("جاري الإرسال...","");
   const id = norm(name);
@@ -109,13 +118,15 @@ $("send").onclick = async () => {
   try{
     for(let i=0;i<files.length;i++){
       const f = files[i];
-      const ext = (f.name.split(".").pop() || "dat").toLowerCase();
-      await uploadBytes(ref(storage,`submissions/${id}/${i+1}.${ext}`), f, { contentType: f.type });
+      const data = await fileToBase64(f);
+      await setDoc(doc(db,"submissions",id,"files",String(i+1)), {
+        name: f.name, type: f.type || "application/octet-stream", data
+      });
     }
     say("تم تسجيلك بنجاح ✔ — بياناتك دخلت في قائمة توزيع الهدايا","ok");
     $("name").value = $("nid").value = $("files").value = "";
   }catch(e){
-    say("تم حفظ الاسم لكن فشل رفع الملفات. أبلغ المشرف.","err");
+    say("تم حفظ الاسم لكن فشل حفظ الملفات. أبلغ المشرف.","err");
   }
   $("send").disabled = false;
 };
@@ -134,10 +145,11 @@ async function loadAdmin(){
 
 $("login").onclick = async () => {
   $("lmsg").textContent = "";
+  if($("pw").value !== ADMIN_PASSWORD){ $("lmsg").textContent = "كلمة السر غير صحيحة"; return; }
   try{
-    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("pw").value);
+    await signInAnonymously(auth); // دخول بدون بريد إلكتروني، فقط للسماح بقراءة البيانات حسب قواعد الأمان
     await loadAdmin(); show("adminCard"); $("pw").value = "";
-  }catch(e){ $("lmsg").textContent = "كلمة السر غير صحيحة"; }
+  }catch(e){ $("lmsg").textContent = "تعذر الدخول: " + e.message; }
 };
 $("logout").onclick = async () => { await signOut(auth); show("formCard"); };
 
@@ -151,10 +163,12 @@ $("zip").onclick = async () => {
       $("zmsg").textContent = `جاري التجهيز ${i+1} / ${rows.length}`;
       csv += `"${r.name.replace(/"/g,'""')}","${r.nid}"\n`;
       const folder = zip.folder(safe(r.name));
-      const list = await listAll(ref(storage,`submissions/${r.id}`));
-      for(const item of list.items){
-        folder.file(`${safe(r.name)}_${item.name}`, await getBlob(item));
-      }
+      const filesSnap = await getDocs(collection(db,"submissions",r.id,"files"));
+      filesSnap.forEach(fd => {
+        const f = fd.data();
+        const ext = (f.name && f.name.includes(".")) ? f.name.split(".").pop() : "dat";
+        folder.file(`${safe(r.name)}_${fd.id}.${ext}`, f.data, { base64: true });
+      });
     }
     zip.file("القائمة.csv", csv);
     const blob = await zip.generateAsync({ type:"blob" });
@@ -162,7 +176,7 @@ $("zip").onclick = async () => {
     a.href = URL.createObjectURL(blob); a.download = "zain_business_gift_distribution.zip"; a.click();
     $("zmsg").textContent = "تم التنزيل ✔";
   }catch(e){
-    $("zmsg").textContent = "فشل التنزيل: " + e.message + " (تأكد من إعداد CORS للـ Storage)";
+    $("zmsg").textContent = "فشل التنزيل: " + e.message;
   }
   $("zip").disabled = false;
 };
