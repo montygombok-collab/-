@@ -1,224 +1,171 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monty Go SDN | لوحة الأهداف والمهام الكاملة</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0d1117;
-            --card-bg: #161b22;
-            --border-color: #30363d;
-            --accent-color: #f78166;
-            --text-main: #c9d1d9;
-            --text-muted: #8b949e;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Cairo', sans-serif;
-        }
-
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            padding: 20px;
-            line-height: 1.6;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        header {
-            text-align: center;
-            margin-bottom: 40px;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 20px;
-        }
-
-        header h1 {
-            font-size: 1.8rem;
-            color: #fff;
-            margin-bottom: 5px;
-        }
-
-        header h1 span {
-            color: var(--accent-color);
-        }
-
-        header p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        .week-card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            transition: transform 0.2s ease;
-        }
-
-        .week-card:hover {
-            border-color: var(--accent-color);
-        }
-
-        .week-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 10px;
-        }
-
-        .week-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: #fff;
-        }
-
-        .week-goal {
-            font-size: 0.85rem;
-            color: var(--accent-color);
-            background: rgba(247, 129, 102, 0.1);
-            padding: 4px 10px;
-            border-radius: 20px;
-        }
-
-        ul.task-list {
-            list-style: none;
-        }
-
-        ul.task-list li {
-            margin-bottom: 12px;
-            display: flex;
-            align-items: flex-start;
-            font-size: 0.95rem;
-        }
-
-        ul.task-list li input[type="checkbox"] {
-            margin-left: 12px;
-            margin-top: 5px;
-            accent-color: var(--accent-color);
-            width: 18px;
-            height: 18px;
-            cursor: pointer;
-        }
-
-        ul.task-list li label {
-            cursor: pointer;
-            flex: 1;
-        }
-
-        .task-tag {
-            font-weight: 700;
-            color: #fff;
-            margin-left: 5px;
-        }
-
-        footer {
-            text-align: center;
-            margin-top: 40px;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            border-top: 1px solid var(--border-color);
-            padding-top: 20px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>توزيع  - شرائح زين بزنس مجانية</title>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--tx:#1b1f23;--mut:#6b7280;--pri:#d6006e;--bd:#e5e7eb}
+  @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2126;--tx:#f1f3f5;--mut:#9aa3ad;--bd:#333943}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;padding:16px}
+  .card{max-width:520px;margin:20px auto;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px}
+  h1{font-size:20px;margin:0 0 14px}
+  label{display:block;margin:12px 0 4px;font-size:14px;color:var(--mut)}
+  input{width:100%;padding:11px;border:1px solid var(--bd);border-radius:9px;background:transparent;color:var(--tx);font-size:16px}
+  button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:9px;background:var(--pri);color:#fff;font-size:16px;cursor:pointer}
+  button:disabled{opacity:.5}
+  .link{background:none;color:var(--mut);font-size:13px;margin-top:20px;text-decoration:underline}
+  #msg{margin-top:12px;font-size:14px;min-height:20px}
+  .err{color:#dc2626}.ok{color:#16a34a}
+  .stat{font-size:30px;font-weight:700;color:var(--pri)}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+  td,th{padding:8px 4px;border-bottom:1px solid var(--bd);text-align:right}
+  .wrap{overflow-x:auto}
+  .hide{display:none}
+</style>
 </head>
 <body>
 
-    <div class="container">
-        <header>
-            <h1>Monty Go <span>SDN</span></h1>
-            <p>لوحة الأهداف والمهام الشاملة للنهوض والتشغيل الصامت (بدون تسويق أو أوهام)</p>
-        </header>
+<!-- نموذج التسجيل -->
+<div class="card" id="formCard">
+  <h1>تسجيل لتوزيع هدايا – شرائح زين بزنس مجانية</h1>
+  <p style="color:var(--mut);font-size:13px;margin:-8px 0 10px">سجّل بياناتك للمشاركة واحتمال تكسب  شرائح زين بزنس المجانية ().</p>
+  <label>الاسم الكامل</label>
+  <input id="name" autocomplete="off">
+  <label>الرقم الوطني</label>
+  <input id="nid" inputmode="numeric" autocomplete="off">
+  <label>صورة / PDF للرقم الوطني (يمكن اختيار أكثر من ملف)</label>
+  <input id="files" type="file" accept="image/*,application/pdf" multiple>
+  <button id="send">تسجيل للحصول على الهدية</button>
+  <div id="msg"></div>
+  <button class="link" id="goAdmin">لوحة التحكم</button>
+</div>
 
-        <!-- المرحلة الأولى -->
-        <div class="week-card">
-            <div class="week-header">
-                <div class="week-title">المرحلة الأولى: ترتيب البيت الداخلي والبيئة الرقمية</div>
-                <div class="week-goal">الهدف: تصفية الذهن وترك الوهم</div>
-            </div>
-            <ul class="task-list">
-                <li>
-                    <input type="checkbox" id="t1">
-                    <label for="t1"><span class="task-tag">مهمة أساسية:</span> تنظيف شامل للابتوب وحذف كل المشاريع الوهمية والميتة، والبقاء حصرياً على الأكواد والملفات التي تدر نفعاً أو عملاً حقيقياً.</label>
-                </li>
-                <li>
-                    <input type="checkbox" id="t2">
-                    <label for="t2"><span class="task-tag">مهمة أساسية:</span> تثبيت الاستقرار اليومي والالتزام بالروتين الثابت والصلوات لنقاء الذهن والتركيز.</label>
-                </li>
-            </ul>
-        </div>
+<!-- لوحة التحكم -->
+<div class="card hide" id="loginCard">
+  <h1>دخول المشرف</h1>
+  <label>كلمة السر</label>
+  <input id="pw" type="password">
+  <button id="login">دخول</button>
+  <div id="lmsg" class="err"></div>
+  <button class="link" id="back1">رجوع</button>
+</div>
 
-        <!-- المرحلة الثانية -->
-        <div class="week-card">
-            <div class="week-header">
-                <div class="week-title">المرحلة الثانية: بناء المنتج الخدمي الحقيقي</div>
-                <div class="week-goal">الهدف: إنتاج أداة تخدم السوق وتجيب العائد</div>
-            </div>
-            <ul class="task-list">
-                <li>
-                    <input type="checkbox" id="t3">
-                    <label for="t3"><span class="task-tag">مهمة أساسية:</span> تصميم وبرمجة أداة/تطبيق خدماتي واحد ومحدد (من الساعة 10 مساءً) يحل مشكلة حقيقية ويدعم الدفع المحلي بالجنيه السوداني.</label>
-                </li>
-                <li>
-                    <input type="checkbox" id="t4">
-                    <label for="t4"><span class="task-tag">مهمة أساسية:</span> اختبار الكود محلياً والتأكد من خلوه تماماً من الأخطاء لتوفير خدمة نظيفة لا تحتاج صيانة متكررة.</label>
-                </li>
-            </ul>
-        </div>
+<div class="card hide" id="adminCard" style="max-width:760px">
+  <h1>لوحة التحكم – توزيع الهدايا</h1>
+  <div>عدد المسجلين في قائمة التوزيع: <span class="stat" id="count">0</span></div>
+  <button id="zip">تنزيل كل الصور والملفات (ملف ZIP)</button>
+  <div id="zmsg" style="margin-top:10px;font-size:14px"></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الرقم الوطني</th><th>الملفات</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <button class="link" id="logout">خروج</button>
+</div>
 
-        <!-- المرحلة الثالثة -->
-        <div class="week-card">
-            <div class="week-header">
-                <div class="week-title">المرحلة الثالثة: الإطلاق الصامت والتحصيل</div>
-                <div class="week-goal">الهدف: نزول المنتج للواقع وجني أول إيراد حقيقي</div>
-            </div>
-            <ul class="task-list">
-                <li>
-                    <input type="checkbox" id="t5">
-                    <label for="t5"><span class="task-tag">مهمة أساسية:</span> طرح الأداة بصورة صامتة ومباشرة للناس المحتاجين للحل فعلاً (بدون إعلانات مزيفة وبدون سوشيال ميديا).</label>
-                </li>
-                <li>
-                    <input type="checkbox" id="t6">
-                    <label for="t6"><span class="task-tag">مهمة أساسية:</span> رصد وتقييم أول العوائد المادية الحقيقية للتأكد من نجاح نموذج العمل ودورانه بسلاسة.</label>
-                </li>
-            </ul>
-        </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, getDocs, collection, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, listAll, getBlob } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-        <!-- المرحلة الرابعة -->
-        <div class="week-card">
-            <div class="week-header">
-                <div class="week-title">المرحلة الرابعة: النهوض وسداد الالتزامات الكبرى</div>
-                <div class="week-goal">الهدف: الوصول للهدف الأكبر وتصفية الديون</div>
-            </div>
-            <ul class="task-list">
-                <li>
-                    <input type="checkbox" id="t7">
-                    <label for="t7"><span class="task-tag">غاية أساسية:</span> بعد الوقوف على أرض صلبة وتحقيق الإيرادات، البدء فوراً في سداد التزام الـ 7 مليون خطوة بخطوة حتى تصفيتها بالكامل وإغلاق الملف للأبد.</label>
-                </li>
-                <li>
-                    <input type="checkbox" id="t8">
-                    <label for="t8"><span class="task-tag">مهمة أساسية:</span> تثبيت الكيان وتوسيع نطاقه بناءً على أرباح حقيقية وليست أوهام.</label>
-                </li>
-            </ul>
-        </div>
+const app = initializeApp({
+  apiKey: "AIzaSyAYyRdhB7qfXO2LhlRRFdJxCqrKiJ7AOj8",
+  authDomain: "salas111.firebaseapp.com",
+  projectId: "salas111",
+  storageBucket: "salas111.firebasestorage.app",
+  messagingSenderId: "70856110951",
+  appId: "1:70856110951:web:72dba1a36bcc71a979b5c2"
+});
+const db = getFirestore(app), storage = getStorage(app), auth = getAuth(app);
 
-        <footer>
-            <p>Monty Go SDN &copy; 2026 | نظام الإنتاج والنهوض الصامت</p>
-        </footer>
-    </div>
+// مستخدم المشرف: أنشئه في Firebase Authentication (Email/Password) وكلمة سره kaytook
+const ADMIN_EMAIL = "admin@salas111.com";
 
+const $ = id => document.getElementById(id);
+const show = id => { ["formCard","loginCard","adminCard"].forEach(c => $(c).classList.toggle("hide", c !== id)); };
+const norm = s => s.trim().replace(/\s+/g," ").toLowerCase().replace(/[\/\\.#$\[\]]/g,"_");
+const safe = s => s.replace(/[\\/:*?"<>|]/g,"_");
+
+function say(t, cls){ $("msg").className = cls; $("msg").textContent = t; }
+
+$("send").onclick = async () => {
+  const name = $("name").value.trim().replace(/\s+/g," ");
+  const nid = $("nid").value.trim();
+  const files = [...$("files").files];
+  if(!name || !nid) return say("اكتب الاسم والرقم الوطني","err");
+  if(!/^\d{6,15}$/.test(nid)) return say("الرقم الوطني غير صحيح (أرقام فقط)","err");
+  if(!files.length) return say("أرفق ملف واحد على الأقل","err");
+  if(files.some(f => f.size > 10*1024*1024)) return say("حجم الملف الواحد لا يتجاوز 10MB","err");
+
+  $("send").disabled = true; say("جاري الإرسال...","");
+  const id = norm(name);
+  try{
+    // الاسم هو معرّف المستند، وقواعد الأمان تسمح بالإنشاء فقط → لا يتكرر الاسم
+    await setDoc(doc(db,"submissions",id), { name, nid, createdAt: Date.now(), files: files.length });
+  }catch(e){
+    $("send").disabled = false;
+    return say("هذا الاسم مسجّل مسبقاً في قائمة التوزيع، لا يمكن التسجيل مرتين.","err");
+  }
+  try{
+    for(let i=0;i<files.length;i++){
+      const f = files[i];
+      const ext = (f.name.split(".").pop() || "dat").toLowerCase();
+      await uploadBytes(ref(storage,`submissions/${id}/${i+1}.${ext}`), f, { contentType: f.type });
+    }
+    say("تم تسجيلك بنجاح ✔ — بياناتك دخلت في قائمة توزيع الهدايا","ok");
+    $("name").value = $("nid").value = $("files").value = "";
+  }catch(e){
+    say("تم حفظ الاسم لكن فشل رفع الملفات. أبلغ المشرف.","err");
+  }
+  $("send").disabled = false;
+};
+
+$("goAdmin").onclick = () => show("loginCard");
+$("back1").onclick = () => show("formCard");
+
+let rows = [];
+async function loadAdmin(){
+  const snap = await getDocs(query(collection(db,"submissions"), orderBy("createdAt")));
+  rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+  $("count").textContent = rows.length;
+  $("rows").innerHTML = rows.map((r,i)=>`<tr><td>${i+1}</td><td></td><td></td><td>${r.files||0}</td></tr>`).join("");
+  [...$("rows").children].forEach((tr,i)=>{ tr.children[1].textContent = rows[i].name; tr.children[2].textContent = rows[i].nid; });
+}
+
+$("login").onclick = async () => {
+  $("lmsg").textContent = "";
+  try{
+    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("pw").value);
+    await loadAdmin(); show("adminCard"); $("pw").value = "";
+  }catch(e){ $("lmsg").textContent = "كلمة السر غير صحيحة"; }
+};
+$("logout").onclick = async () => { await signOut(auth); show("formCard"); };
+
+$("zip").onclick = async () => {
+  $("zip").disabled = true;
+  const zip = new JSZip();
+  let csv = "\uFEFFالاسم,الرقم الوطني\n";
+  try{
+    for(let i=0;i<rows.length;i++){
+      const r = rows[i];
+      $("zmsg").textContent = `جاري التجهيز ${i+1} / ${rows.length}`;
+      csv += `"${r.name.replace(/"/g,'""')}","${r.nid}"\n`;
+      const folder = zip.folder(safe(r.name));
+      const list = await listAll(ref(storage,`submissions/${r.id}`));
+      for(const item of list.items){
+        folder.file(`${safe(r.name)}_${item.name}`, await getBlob(item));
+      }
+    }
+    zip.file("القائمة.csv", csv);
+    const blob = await zip.generateAsync({ type:"blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "zain_business_gift_distribution.zip"; a.click();
+    $("zmsg").textContent = "تم التنزيل ✔";
+  }catch(e){
+    $("zmsg").textContent = "فشل التنزيل: " + e.message + " (تأكد من إعداد CORS للـ Storage)";
+  }
+  $("zip").disabled = false;
+};
+</script>
 </body>
 </html>
