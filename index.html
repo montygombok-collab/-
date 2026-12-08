@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>توزيع هدايا - شرائح زين بزنس مجانية</title>
+<title>جرب حظك !! - شرائح زين بزنس مجانية</title>
 <style>
   :root{--bg:#f4f6f8;--card:#fff;--tx:#1b1f23;--mut:#6b7280;--pri:#d6006e;--bd:#e5e7eb}
   @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2126;--tx:#f1f3f5;--mut:#9aa3ad;--bd:#333943}}
@@ -33,8 +33,6 @@
   <p style="color:var(--mut);font-size:13px;margin:-8px 0 10px">سجّل بياناتك للمشاركة في توزيع شرائح زين بزنس المجانية (هدية).</p>
   <label>الاسم الكامل</label>
   <input id="name" autocomplete="off">
-  <label>الرقم الوطني</label>
-  <input id="nid" inputmode="numeric" autocomplete="off">
   <label>صورة / PDF للرقم الوطني (يمكن اختيار أكثر من ملف، حجم كل ملف أقل من 700KB)</label>
   <input id="files" type="file" accept="image/*,application/pdf" multiple>
   <button id="send">تسجيل للحصول على الهدية</button>
@@ -57,7 +55,7 @@
   <div>عدد المسجلين في قائمة التوزيع: <span class="stat" id="count">0</span></div>
   <button id="zip">تنزيل كل الصور والملفات (ملف ZIP)</button>
   <div id="zmsg" style="margin-top:10px;font-size:14px"></div>
-  <div class="wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الرقم الوطني</th><th>الملفات</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الملفات</th></tr></thead><tbody id="rows"></tbody></table></div>
   <button class="link" id="logout">خروج</button>
 </div>
 
@@ -99,10 +97,8 @@ function say(t, cls){ $("msg").className = cls; $("msg").textContent = t; }
 
 $("send").onclick = async () => {
   const name = $("name").value.trim().replace(/\s+/g," ");
-  const nid = $("nid").value.trim();
   const files = [...$("files").files];
-  if(!name || !nid) return say("اكتب الاسم والرقم الوطني","err");
-  if(!/^\d{6,15}$/.test(nid)) return say("الرقم الوطني غير صحيح (أرقام فقط)","err");
+  if(!name) return say("اكتب الاسم","err");
   if(!files.length) return say("أرفق ملف واحد على الأقل","err");
   if(files.some(f => f.size > MAX_FILE_BYTES)) return say("حجم كل ملف يجب أن يكون أقل من 700KB","err");
 
@@ -110,7 +106,7 @@ $("send").onclick = async () => {
   const id = norm(name);
   try{
     // الاسم هو معرّف المستند، وقواعد الأمان تسمح بالإنشاء فقط → لا يتكرر الاسم
-    await setDoc(doc(db,"submissions",id), { name, nid, createdAt: Date.now(), files: files.length });
+    await setDoc(doc(db,"submissions",id), { name, createdAt: Date.now(), files: files.length });
   }catch(e){
     $("send").disabled = false;
     return say("هذا الاسم مسجّل مسبقاً في قائمة التوزيع، لا يمكن التسجيل مرتين.","err");
@@ -124,7 +120,7 @@ $("send").onclick = async () => {
       });
     }
     say("تم تسجيلك بنجاح ✔ — بياناتك دخلت في قائمة توزيع الهدايا","ok");
-    $("name").value = $("nid").value = $("files").value = "";
+    $("name").value = $("files").value = "";
   }catch(e){
     say("تم حفظ الاسم لكن فشل حفظ الملفات. أبلغ المشرف.","err");
   }
@@ -139,8 +135,8 @@ async function loadAdmin(){
   const snap = await getDocs(query(collection(db,"submissions"), orderBy("createdAt")));
   rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
   $("count").textContent = rows.length;
-  $("rows").innerHTML = rows.map((r,i)=>`<tr><td>${i+1}</td><td></td><td></td><td>${r.files||0}</td></tr>`).join("");
-  [...$("rows").children].forEach((tr,i)=>{ tr.children[1].textContent = rows[i].name; tr.children[2].textContent = rows[i].nid; });
+  $("rows").innerHTML = rows.map((r,i)=>`<tr><td>${i+1}</td><td></td><td>${r.files||0}</td></tr>`).join("");
+  [...$("rows").children].forEach((tr,i)=>{ tr.children[1].textContent = rows[i].name; });
 }
 
 $("login").onclick = async () => {
@@ -156,12 +152,12 @@ $("logout").onclick = async () => { await signOut(auth); show("formCard"); };
 $("zip").onclick = async () => {
   $("zip").disabled = true;
   const zip = new JSZip();
-  let csv = "\uFEFFالاسم,الرقم الوطني\n";
+  let csv = "\uFEFFالاسم\n";
   try{
     for(let i=0;i<rows.length;i++){
       const r = rows[i];
       $("zmsg").textContent = `جاري التجهيز ${i+1} / ${rows.length}`;
-      csv += `"${r.name.replace(/"/g,'""')}","${r.nid}"\n`;
+      csv += `"${r.name.replace(/"/g,'""')}"\n`;
       const folder = zip.folder(safe(r.name));
       const filesSnap = await getDocs(collection(db,"submissions",r.id,"files"));
       filesSnap.forEach(fd => {
