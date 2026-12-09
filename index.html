@@ -61,7 +61,7 @@
 <div class="card hide" id="loginCard">
   <h1>دخول المشرف</h1>
   <label>كلمة السر</label>
-  <input id="pw" type="password">
+  <input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button id="login">دخول</button>
   <div id="lmsg" class="err"></div>
   <button class="link" id="back1">رجوع</button>
@@ -321,7 +321,7 @@ $("deleteSelected").onclick=()=>deleteRecords([...selectedIds]);
 $("clearSelected").onclick=()=>{selectedIds.clear();renderRows();renderSimilar();};
 $("login").onclick = async () => {
   $("lmsg").textContent = "";
-  if($("pw").value !== ADMIN_PASSWORD){ $("lmsg").textContent = "كلمة السر غير صحيحة"; return; }
+  if($("pw").value.trim() !== ADMIN_PASSWORD){ $("lmsg").textContent = "كلمة السر غير صحيحة. تأكد من كتابتها بالإنجليزية ومن عدم وجود مسافات."; return; }
   try{
     await signInAnonymously(auth); // دخول بدون بريد إلكتروني، فقط للسماح بقراءة البيانات حسب قواعد الأمان
     await loadAdmin(); renderSimilar(); show("adminCard"); $("pw").value = "";
