@@ -23,6 +23,23 @@
   td,th{padding:8px 4px;border-bottom:1px solid var(--bd);text-align:right}
   .wrap{overflow-x:auto}
   .hide{display:none}
+  .admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .admin-tools button{width:auto;flex:1;min-width:130px;margin:0}
+  .person-row{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0;background:var(--card)}
+  .person-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .person-head strong{flex:1;min-width:150px;overflow-wrap:anywhere}
+  .person-head button,.person-actions button{width:auto;margin:0;padding:8px 11px;font-size:13px}
+  .person-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .thumb{width:92px;border:1px solid var(--bd);border-radius:8px;padding:5px;font-size:11px;overflow:hidden}
+  .thumb img{width:100%;height:78px;object-fit:cover;border-radius:5px;display:block}
+  .thumb a{color:var(--pri);display:block;margin-top:4px;overflow-wrap:anywhere}
+  .similar-box{border:1px dashed var(--pri);border-radius:12px;padding:12px;margin:12px 0}
+  .similar-box h3{font-size:16px;margin:0 0 8px}
+  .muted{color:var(--mut);font-size:12px}
+  .danger{background:#b91c1c!important}
+  .select-all{display:flex;align-items:center;gap:8px;margin:12px 0}
+  .select-all input,.person-head input{width:auto}
 </style>
 </head>
 <body>
@@ -54,15 +71,25 @@
   <h1>لوحة التحكم – توزيع الهدايا</h1>
   <div>عدد المسجلين في قائمة التوزيع: <span class="stat" id="count">0</span></div>
   <button id="zip">تنزيل كل الصور والملفات (ملف ZIP)</button>
+  <div class="admin-tools">
+    <button id="showSimilar">عرض الأسماء المتقاربة / المكررة</button>
+    <button id="refreshAdmin">تحديث القائمة</button>
+  </div>
+  <div id="similarArea"></div>
+  <label class="select-all"><input type="checkbox" id="selectAll"> تحديد كل الأسماء المعروضة</label>
+  <div class="admin-tools">
+    <button id="deleteSelected" class="danger">حذف المحدد</button>
+    <button id="clearSelected" class="link">إلغاء التحديد</button>
+  </div>
   <div id="zmsg" style="margin-top:10px;font-size:14px"></div>
-  <div class="wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الملفات</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div id="rows"></div>
   <button class="link" id="logout">خروج</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, setDoc, getDoc, getDocs, collection, orderBy, query } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, getDocs, collection, orderBy, query, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const app = initializeApp({
@@ -131,20 +158,173 @@ $("goAdmin").onclick = () => show("loginCard");
 $("back1").onclick = () => show("formCard");
 
 let rows = [];
-async function loadAdmin(){
-  const snap = await getDocs(query(collection(db,"submissions"), orderBy("createdAt")));
-  rows = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-  $("count").textContent = rows.length;
-  $("rows").innerHTML = rows.map((r,i)=>`<tr><td>${i+1}</td><td></td><td>${r.files||0}</td></tr>`).join("");
-  [...$("rows").children].forEach((tr,i)=>{ tr.children[1].textContent = rows[i].name; });
-}
+let selectedIds = new Set();
+let similarMode = false;
 
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function nameKey(value){
+  return String(value || "").toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g,"")
+    .replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+    .replace(/[^a-z0-9\u0600-\u06FF]/g,"");
+}
+function editDistance(a,b){
+  const prev = Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    let diagonal=prev[0]; prev[0]=i;
+    for(let j=1;j<=b.length;j++){
+      const old=prev[j];
+      prev[j]=Math.min(prev[j]+1,prev[j-1]+1,diagonal+(a[i-1]===b[j-1]?0:1));
+      diagonal=old;
+    }
+  }
+  return prev[b.length];
+}
+function getSimilarGroups(){
+  const candidates=rows.map(r=>({...r,key:nameKey(r.name)})).filter(r=>r.key.length>=3);
+  const groups=[], used=new Set();
+  for(let i=0;i<candidates.length;i++){
+    if(used.has(candidates[i].id)) continue;
+    const group=[candidates[i]];
+    for(let j=i+1;j<candidates.length;j++){
+      if(used.has(candidates[j].id)) continue;
+      const a=candidates[i].key,b=candidates[j].key;
+      const ratio=editDistance(a,b)/Math.max(a.length,b.length);
+      if(a===b || (Math.min(a.length,b.length)>=4 && ratio<=0.22)){
+        group.push(candidates[j]); used.add(candidates[j].id);
+      }
+    }
+    if(group.length>1){group.forEach(x=>used.add(x.id));groups.push(group);}
+  }
+  return groups;
+}
+async function loadAdmin(){
+  $("rows").innerHTML="<p>جاري تحميل الأسماء والصور...</p>";
+  const snap=await getDocs(query(collection(db,"submissions"), orderBy("createdAt")));
+  rows=snap.docs.map(d=>({id:d.id,...d.data(),attachments:[]}));
+  $("count").textContent=rows.length;
+  await Promise.all(rows.map(async r=>{
+    try{
+      const fs=await getDocs(collection(db,"submissions",r.id,"files"));
+      r.attachments=fs.docs.map(fd=>({id:fd.id,...fd.data()}));
+    }catch(e){r.fileError=true;}
+  }));
+  selectedIds=new Set([...selectedIds].filter(id=>rows.some(r=>r.id===id)));
+  renderRows();
+}
+function renderRows(){
+  const visible=similarMode ? getSimilarGroups().flat() : rows;
+  $("rows").innerHTML=visible.map((r,i)=>{
+    const files=(r.attachments||[]).map((f,j)=>{
+      const type=f.type||"";
+      const isImage=type.startsWith("image/");
+      const src=isImage ? `data:${type};base64,${f.data}` : "";
+      return `<div class="thumb">${isImage
+        ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="معاينة الملف"></a>`
+        : `<div style="height:78px;display:grid;place-items:center;background:var(--bg)">📄 PDF / ملف</div>`}
+        <div title="${escapeHtml(f.name)}">${escapeHtml(f.name||"ملف "+(j+1))}</div>
+        ${!isImage && f.data ? `<a href="data:${type||"application/pdf"};base64,${f.data}" target="_blank" rel="noopener">فتح الملف</a>`:""}
+      </div>`;
+    }).join("");
+    return `<section class="person-row">
+      <div class="person-head">
+        <input type="checkbox" class="person-check" data-id="${escapeHtml(r.id)}" ${selectedIds.has(r.id)?"checked":""} aria-label="تحديد ${escapeHtml(r.name)}">
+        <span>${i+1}.</span><strong>${escapeHtml(r.name)}</strong>
+        <span class="muted">${(r.attachments||[]).length} ملف</span>
+      </div>
+      <div class="thumbs">${files||'<span class="muted">لا توجد ملفات مرفقة</span>'}</div>
+      <div class="person-actions">
+        <button data-edit="${escapeHtml(r.id)}">تعديل الاسم</button>
+        <button class="danger" data-delete="${escapeHtml(r.id)}">حذف الاسم وملفاته</button>
+      </div>
+    </section>`;
+  }).join("") || '<p class="muted">لا توجد أسماء لعرضها.</p>';
+  $("rows").querySelectorAll(".person-check").forEach(el=>el.onchange=()=>{
+    el.checked?selectedIds.add(el.dataset.id):selectedIds.delete(el.dataset.id);
+    updateSelectAll();
+  });
+  $("rows").querySelectorAll("[data-edit]").forEach(el=>el.onclick=()=>renameRecord(el.dataset.edit));
+  $("rows").querySelectorAll("[data-delete]").forEach(el=>el.onclick=()=>deleteRecords([el.dataset.delete]));
+  updateSelectAll();
+}
+function updateSelectAll(){
+  const visible=similarMode?getSimilarGroups().flat():rows;
+  $("selectAll").checked=visible.length>0 && visible.every(r=>selectedIds.has(r.id));
+}
+async function renameRecord(id){
+  const r=rows.find(x=>x.id===id); if(!r)return;
+  const next=prompt("اكتب الاسم الجديد:",r.name||"");
+  if(next===null)return;
+  const name=next.trim().replace(/\s+/g," ");
+  if(!name)return alert("الاسم لا يمكن أن يكون فارغاً.");
+  try{
+    await updateDoc(doc(db,"submissions",id),{name});
+    r.name=name;
+    renderRows();
+    $("zmsg").textContent="تم تعديل الاسم بنجاح.";
+  }catch(e){alert("تعذر تعديل الاسم. تأكد من صلاحيات Firestore: "+e.message);}
+}
+async function deleteRecords(ids){
+  const unique=[...new Set(ids)];
+  if(!unique.length)return;
+  if(!confirm(`تأكيد حذف ${unique.length} اسم/أسماء مع جميع الملفات التابعة لها؟ لا يمكن التراجع.`))return;
+  try{
+    for(const id of unique){
+      const fs=await getDocs(collection(db,"submissions",id,"files"));
+      for(const f of fs.docs) await deleteDoc(doc(db,"submissions",id,"files",f.id));
+      await deleteDoc(doc(db,"submissions",id));
+      selectedIds.delete(id);
+    }
+    $("zmsg").textContent=`تم حذف ${unique.length} سجل بنجاح.`;
+    await loadAdmin();
+    renderSimilar();
+  }catch(e){
+    alert("تعذر إكمال الحذف. راجع صلاحيات Firestore للسماح بالحذف: "+e.message);
+  }
+}
+function renderSimilar(){
+  const groups=getSimilarGroups();
+  $("similarArea").innerHTML=groups.length
+    ? `<div class="similar-box"><h3>الأسماء المتقاربة أو المحتمل تكرارها (${groups.length} مجموعات)</h3>
+       <p class="muted">هذه اقتراحات آلية حسب تشابه الحروف؛ راجع الصور والبيانات قبل الحذف.</p>
+       ${groups.map((g,i)=>`<div style="border-top:1px solid var(--bd);padding:8px 0">
+         <strong>مجموعة ${i+1}</strong><div>${g.map(r=>`<label><input type="checkbox" class="similar-check" data-id="${escapeHtml(r.id)}" ${selectedIds.has(r.id)?"checked":""} style="width:auto"> ${escapeHtml(r.name)}</label>`).join("")}</div>
+       </div>`).join("")}
+       <button id="selectSimilar">تحديد كل الأسماء المتقاربة</button>
+       <button id="deleteSimilar" class="danger">حذف المحدد من المجموعات</button>
+       </div>`
+    : '<div class="similar-box">لم يتم العثور على أسماء متقاربة حالياً.</div>';
+  $("similarArea").querySelectorAll(".similar-check").forEach(el=>el.onchange=()=>{
+    el.checked?selectedIds.add(el.dataset.id):selectedIds.delete(el.dataset.id);
+    renderRows(); renderSimilar();
+  });
+  const select=$("selectSimilar");
+  if(select)select.onclick=()=>{groups.flat().forEach(r=>selectedIds.add(r.id));renderRows();renderSimilar();};
+  const del=$("deleteSimilar");
+  if(del)del.onclick=()=>deleteRecords([...selectedIds].filter(id=>groups.flat().some(r=>r.id===id)));
+}
+$("showSimilar").onclick=()=>{
+  similarMode=!similarMode;
+  $("showSimilar").textContent=similarMode?"عرض كل الأسماء":"عرض الأسماء المتقاربة / المكررة";
+  renderRows();renderSimilar();
+};
+$("refreshAdmin").onclick=async()=>{await loadAdmin();renderSimilar();};
+$("selectAll").onchange=()=>{
+  const visible=similarMode?getSimilarGroups().flat():rows;
+  visible.forEach(r=>$("selectAll").checked?selectedIds.add(r.id):selectedIds.delete(r.id));
+  renderRows();
+};
+$("deleteSelected").onclick=()=>deleteRecords([...selectedIds]);
+$("clearSelected").onclick=()=>{selectedIds.clear();renderRows();renderSimilar();};
 $("login").onclick = async () => {
   $("lmsg").textContent = "";
   if($("pw").value !== ADMIN_PASSWORD){ $("lmsg").textContent = "كلمة السر غير صحيحة"; return; }
   try{
     await signInAnonymously(auth); // دخول بدون بريد إلكتروني، فقط للسماح بقراءة البيانات حسب قواعد الأمان
-    await loadAdmin(); show("adminCard"); $("pw").value = "";
+    await loadAdmin(); renderSimilar(); show("adminCard"); $("pw").value = "";
   }catch(e){ $("lmsg").textContent = "تعذر الدخول: " + e.message; }
 };
 $("logout").onclick = async () => { await signOut(auth); show("formCard"); };
